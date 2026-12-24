@@ -23,13 +23,14 @@ def style_axes(ax):
     ax.set_axisbelow(True)
 
 
-def animate(cfg: Config, steps_per_frame: int = 20, frames: int | None = None, save=None):
+def animate(cfg: Config, steps_per_frame: int = 20, frames: int | None = None, save=None,
+            hold_temperature: bool = False):
     """左邊畫粒子（顏色代表速率），右邊即時畫能量。
 
     save 是 None 就開視窗播放，直到使用者關掉；給檔名就存成 GIF。
-    回傳 (時間, 動能, 位能, 總能量) 四個陣列，能量是每顆粒子的平均值。
+    回傳播放過的所有狀態（Snapshot 的 list）。
     """
-    states = simulate(cfg, every=steps_per_frame)
+    states = simulate(cfg, every=steps_per_frame, hold_temperature=hold_temperature)
     first = next(states)
 
     fig, (ax_box, ax_energy) = plt.subplots(1, 2, figsize=(10.5, 5), layout="constrained")
@@ -55,16 +56,18 @@ def animate(cfg: Config, steps_per_frame: int = 20, frames: int | None = None, s
     }
     ax_energy.legend(loc="center right", frameon=False)
 
-    history = []
+    history = []  # 播放過的狀態
+    curves = []   # 每格的 (時間, 動能, 位能, 總能量)，能量是每顆粒子的平均值
 
     def update(state):
-        history.append([state.time, state.kinetic / cfg.n, state.potential / cfg.n,
-                        state.total / cfg.n])
+        history.append(state)
+        curves.append([state.time, state.kinetic / cfg.n, state.potential / cfg.n,
+                       state.total / cfg.n])
         particles.set_offsets(state.positions)
         particles.set_array(np.linalg.norm(state.velocities, axis=1))
         title.set_text(f"t = {state.time:6.2f}    T = {temperature(state.velocities):.3f}")
 
-        data = np.array(history)
+        data = np.array(curves)
         for column, line in enumerate(lines.values(), start=1):
             line.set_data(data[:, 0], data[:, column])
         ax_energy.set_xlim(0.0, max(data[-1, 0], 1.0))
@@ -84,6 +87,7 @@ def animate(cfg: Config, steps_per_frame: int = 20, frames: int | None = None, s
     fig.canvas.draw()
     fig.set_layout_engine("none")
     history.clear()
+    curves.clear()
 
     # init_func 不做事，否則 matplotlib 會先偷跑第一格
     animation = FuncAnimation(fig, update, frames=until_diverged(), init_func=lambda: None,
@@ -93,4 +97,4 @@ def animate(cfg: Config, steps_per_frame: int = 20, frames: int | None = None, s
     else:
         animation.save(save, writer=PillowWriter(fps=20), dpi=75)
     plt.close(fig)
-    return np.array(history).T
+    return history

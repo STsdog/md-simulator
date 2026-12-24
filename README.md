@@ -101,6 +101,46 @@ k_B T = \frac{1}{N}\sum_i \frac{1}{2}m v_i^2
 P = \frac{1}{4Lt}\sum_{\text{collisions}} 2m\left|v_\perp\right|
 ```
 
+另一個算法是維里定理，用所有粒子對的力來算，二維時是
+
+```math
+PA = K + \frac{1}{2}\sum_{i \lt j} \mathbf{r}_{ij}\cdot\mathbf{F}_{ij}
+```
+
+其中 $A = L^2$ 。兩種算法的長時間平均應該相同，所以可以互相檢查。
+
+### 7. 溫度控制
+
+孤立系統的總能量守恆，但位能與動能會互相轉換，所以溫度會自己改變。要固定在目標溫度 $T_0$ 時，每一步把所有速度乘上同一個倍率：
+
+```math
+\mathbf{v}_i \rightarrow \mathbf{v}_i\sqrt{\frac{T_0}{T}}
+```
+
+### 8. Maxwell-Boltzmann 速率分布
+
+達到熱平衡時，二維氣體的速率 $v$ 的機率密度是
+
+```math
+f(v) = \frac{mv}{k_B T}\exp\left(-\frac{mv^2}{2k_B T}\right)
+```
+
+由這個分布可以算出平均速率 $`\langle v\rangle = \sqrt{\pi k_B T/2m}`$ ，以及 $`\langle v^4\rangle/\langle v^2\rangle^2 = 2`$ 。如果所有粒子的速率都相同，後面這個比值是 1，所以可以用它判斷離熱平衡還有多遠。
+
+### 9. 理想氣體定律與第二維里係數
+
+二維的理想氣體定律是 $PA = Nk_B T$ 。真實氣體的偏離可以用密度 $\rho = N/A$ 展開：
+
+```math
+\frac{PA}{Nk_B T} = 1 + B_2(T)\rho + \cdots
+```
+
+```math
+B_2(T) = -\pi\int_0^\infty \left[e^{-V_{\text{cut}}(r)/k_B T} - 1\right] r\mathrm{d}r
+```
+
+低溫時吸引力比較重要， $B_2$ 是負的，壓力比理想氣體小；高溫時粒子的體積比較重要， $B_2$ 是正的，壓力比理想氣體大。 $B_2 = 0$ 的溫度叫做波以耳溫度，這時氣體在低密度下最接近理想氣體。
+
 ## 安裝與使用方式
 
 需要 Python 3.12 以上。
@@ -118,8 +158,11 @@ macOS 與 Linux 請把啟用虛擬環境的那一行換成 `source .venv/bin/act
 ```
 python main.py                                  # 開視窗播放模擬
 python main.py --density 0.5 --temperature 2    # 改變密度與溫度
+python main.py --hold-temperature               # 把溫度固定在設定值
 python main.py --save figures/demo.gif          # 存成 GIF
 python experiments/energy_check.py              # 能量守恆檢查
+python experiments/maxwell_boltzmann.py         # 速率分布與理論比較
+python experiments/ideal_gas.py                 # 理想氣體定律在哪裡失效
 ```
 
 `python main.py --help` 會列出所有參數。
@@ -130,8 +173,31 @@ python experiments/energy_check.py              # 能量守恆檢查
 
 ![能量守恆檢查](figures/energy_conservation.png)
 
-- **左圖**：400 顆粒子、密度 0.3、 $\Delta t = 0.002$ ，共 10000 步。粒子離開初始的格子點後互相吸引靠近，位能下降、動能上升，但總能量的偏差每顆粒子不超過 $1.7\times10^{-4}$ ，大約是動能的萬分之一。
+- **左圖**：400 顆粒子、密度 0.3、 $\Delta t = 0.002$ ，共 10000 步。粒子離開初始的格子點後互相吸引靠近，位能下降、動能上升，但總能量的偏差每顆粒子只有 $10^{-4}$ 左右，大約是動能的萬分之一。
 - **右圖**：時間步長縮小時的能量誤差，每一點是 30 次模擬的平均。只把速度反向時，誤差約與 $\Delta t^{1.0}$ 成正比；加上碰撞時刻修正後約為 $\Delta t^{1.8}$ ，接近理論的二階。在 $\Delta t = 0.002$ 時，誤差減少為原本的九分之一。
+
+### 速率分布
+
+![速率分布](figures/maxwell_boltzmann.png)
+
+一開始每顆粒子的速率幾乎相同（左圖），過程中不控制溫度，也沒有用到任何分布公式。碰撞約 10 個時間單位後，速率分布與相同溫度的 Maxwell-Boltzmann 理論曲線吻合（中圖），平均速率與理論值相差不到 1%。右圖的 $`\langle v^4\rangle/\langle v^2\rangle^2`$ 從 1 上升到理論值 2 附近，可以看出系統逐漸達到熱平衡。圖中的資料合併了 12 次初始方向不同的模擬。
+
+### 理想氣體定律在哪裡失效
+
+![理想氣體定律](figures/ideal_gas.png)
+
+固定三個溫度，量測 9 個密度的 $`PA/Nk_BT`$ 。以偏離理想氣體 5% 為標準：
+
+| 溫度 | 理論的第二維里係數 | 偏離 5% 的密度 | 原因 |
+| --- | --- | --- | --- |
+| 0.8 | −1.66 | 約 0.04 | 吸引力讓壓力變小 |
+| 1.4 | −0.025 | 約 0.17 | 接近波以耳溫度 1.42，吸引與排斥幾乎抵消 |
+| 4.0 | +0.93 | 約 0.05 | 粒子體積讓壓力變大 |
+
+- 撞牆量到的壓力（點）與維里定理算出的壓力（實線）在誤差範圍內一致。
+- 低密度時，模擬結果貼近沒有任何可調參數的理論直線 $`1 + B_2\rho`$ （虛線）。
+- 溫度 0.8 的曲線先降後升：密度低時吸引力重要，密度高時粒子體積重要。
+- 限制：盒子有牆，靠牆的粒子少了一側的鄰居。密度高時這個影響比較明顯，增加粒子數可以減少它。
 
 ## 程式架構
 
@@ -140,9 +206,12 @@ python experiments/energy_check.py              # 能量守恆檢查
 | `main.py` | 讀取參數、播放動畫或存成 GIF | |
 | `md/config.py` | 模擬參數 | 約化單位（第 3 節） |
 | `md/initialize.py` | 格子點位置、方向隨機的初始速度、總動量歸零 | 溫度的定義（第 6 節） |
-| `md/forces.py` | 找出交互作用的粒子對，計算力與位能 | Lennard-Jones 位能與截斷（第 1、2 節） |
+| `md/forces.py` | 找出交互作用的粒子對，計算力、位能與維里 | Lennard-Jones 位能與截斷（第 1、2 節）、維里定理（第 6 節） |
 | `md/integrator.py` | 前進一個時間步、處理撞牆 | Velocity Verlet 與碰撞時刻修正（第 4、5 節） |
-| `md/measure.py` | 由速度計算動能與溫度 | 能量均分定理（第 6 節） |
+| `md/thermostat.py` | 縮放速度以固定溫度 | 溫度控制（第 7 節） |
+| `md/measure.py` | 動能、溫度、兩種壓力算法、理論速率分布 | 第 6、8 節 |
 | `md/simulation.py` | 重複「移動 → 撞牆 → 算力 → 更新速度」 | |
 | `md/visualize.py` | 動畫與畫圖 | |
 | `experiments/energy_check.py` | 驗證能量守恆與積分精度 | 第 4、5、6 節 |
+| `experiments/maxwell_boltzmann.py` | 速率分布與理論比較 | 第 8 節 |
+| `experiments/ideal_gas.py` | 掃描密度與溫度，找出理想氣體失效的位置 | 第 6、7、9 節 |

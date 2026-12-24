@@ -49,6 +49,16 @@ def forces_from_pairs(positions, i, j, cutoff):
     return forces, float(potential)
 
 
+def pair_virial(positions, cutoff) -> float:
+    """維里 W = sum(r_ij . F_ij)，用來算壓力。
+
+    F_ij 與 r_ij 平行，內積化簡後是 24 [ 2 r^-12 - r^-6 ]：排斥為正、吸引為負。
+    """
+    i, j = all_pairs(positions, cutoff)
+    inv6 = 1.0 / np.sum((positions[i] - positions[j]) ** 2, axis=1) ** 3
+    return float(np.sum(24.0 * (2.0 * inv6**2 - inv6)))
+
+
 def compute_forces(positions, cutoff):
     """算出每顆粒子的合力與系統總位能。"""
     i, j = all_pairs(positions, cutoff)

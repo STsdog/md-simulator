@@ -9,6 +9,7 @@ from md.forces import compute_forces
 from md.initialize import initial_state
 from md.integrator import velocity_verlet_step
 from md.measure import kinetic_energy
+from md.thermostat import rescale
 
 
 class Snapshot(NamedTuple):
@@ -27,8 +28,14 @@ class Snapshot(NamedTuple):
         return self.kinetic + self.potential
 
 
-def simulate(cfg: Config, every: int = 1, correct_walls: bool = True) -> Iterator[Snapshot]:
-    """逐步產生模擬狀態：先給 t = 0，之後每 every 步給一次，不會自己停。"""
+def simulate(
+    cfg: Config, every: int = 1, hold_temperature: bool = False, correct_walls: bool = True
+) -> Iterator[Snapshot]:
+    """逐步產生模擬狀態：先給 t = 0，之後每 every 步給一次，不會自己停。
+
+    hold_temperature=False：孤立系統，總能量守恆，溫度會自己變化。
+    hold_temperature=True ：每一步都把溫度調回 cfg.temperature，總能量不守恆。
+    """
     positions, velocities = initial_state(cfg)
     forces, potential = compute_forces(positions, cfg.cutoff)
     wall_impulse = 0.0
@@ -43,4 +50,6 @@ def simulate(cfg: Config, every: int = 1, correct_walls: bool = True) -> Iterato
                 positions, velocities, forces, cfg.dt, cfg.box, cfg.cutoff, correct_walls
             )
             wall_impulse += impulse
+            if hold_temperature:
+                velocities = rescale(velocities, cfg.temperature)
         step += every

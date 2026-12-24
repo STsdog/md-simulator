@@ -3,6 +3,7 @@
 import numpy as np
 
 from md.config import Config
+from md.thermostat import rescale
 
 # 格子間距小於這個值時，相鄰粒子會落在 LJ 位能極陡的排斥區，
 # 一開始就有巨大的力，能量會瞬間暴衝。
@@ -42,9 +43,7 @@ def random_velocities(n: int, temperature: float, rng: np.random.Generator) -> n
     # 這會讓速率有一點點差異（大約 10% 以內）
     velocities -= velocities.mean(axis=0)
 
-    # 等比例縮放，讓平均動能 <m v^2 / 2> = k_B T（二維有 2 個自由度）
-    current = 0.5 * np.mean(np.sum(velocities**2, axis=1))
-    return velocities * np.sqrt(temperature / current)
+    return rescale(velocities, temperature)
 
 
 def initial_state(cfg: Config) -> tuple[np.ndarray, np.ndarray]:

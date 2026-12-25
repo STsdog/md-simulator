@@ -1,6 +1,9 @@
-"""溫度控制：縮放速度，讓系統維持在指定的溫度。"""
+"""溫度控制：縮放速度，讓系統維持在指定的溫度。
 
-from typing import Callable
+對應 README 的理論：第 7 節（溫度控制）。
+"""
+
+from collections.abc import Callable
 
 import numpy as np
 

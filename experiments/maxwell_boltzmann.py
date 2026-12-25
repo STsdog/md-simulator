@@ -50,7 +50,7 @@ def plot_histogram(ax, speeds, title):
 
 
 def main():
-    print("模擬中，大約需要一到兩分鐘……")
+    print("模擬中，大約需要一分鐘……")
     with ProcessPoolExecutor() as pool:  # 每個種子互不相關，分給多個 CPU 核心同時跑
         speeds = np.stack(list(pool.map(record_speeds, SEEDS)), axis=1)
     time = np.linspace(0.0, DURATION, len(speeds))  # speeds 的形狀是 (時刻, 種子, 粒子)
@@ -74,7 +74,8 @@ def main():
 
     print(f"平衡後的溫度 T = {t:.3f}")
     print(f"平均速率：模擬 {settled.mean():.4f}，理論 sqrt(pi T / 2) = {np.sqrt(np.pi * t / 2):.4f}")
-    print(f"<v^4>/<v^2>^2：一開始 {ratio[0]:.3f}，平衡後 {ratio[time >= EQUILIBRIUM].mean():.3f}，理論 2")
+    final_ratio = ratio[time >= EQUILIBRIUM].mean()
+    print(f"<v^4>/<v^2>^2：一開始 {ratio[0]:.3f}，平衡後 {final_ratio:.3f}，理論 2")
 
     output = ROOT / "figures" / "maxwell_boltzmann.png"
     output.parent.mkdir(exist_ok=True)

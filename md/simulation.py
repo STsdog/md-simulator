@@ -1,6 +1,7 @@
-"""把初始化、力、積分串成完整的模擬迴圈。"""
+"""把初始化、力、積分與溫度控制串成完整的模擬迴圈。"""
 
-from typing import Callable, Iterator, NamedTuple
+from collections.abc import Callable, Iterator
+from typing import NamedTuple
 
 import numpy as np
 

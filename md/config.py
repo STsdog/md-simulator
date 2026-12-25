@@ -3,6 +3,8 @@
 全部採用約化單位：以 LJ 的 sigma 為長度單位、epsilon 為能量單位、
 粒子質量 m 為質量單位，並令 k_B = 1。所以程式裡看不到 sigma、epsilon、m，
 它們的數值都是 1。時間單位是 sigma * sqrt(m / epsilon)。
+
+對應 README 的理論：第 3 節（約化單位）。
 """
 
 from dataclasses import dataclass

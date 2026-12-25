@@ -1,4 +1,7 @@
-"""Velocity Verlet 積分，以及粒子撞牆的處理。"""
+"""Velocity Verlet 積分，以及粒子撞牆的處理。
+
+對應 README 的理論：第 4 節（Velocity Verlet）、第 5 節（碰撞時刻修正）。
+"""
 
 import numpy as np
 

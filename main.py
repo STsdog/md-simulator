@@ -78,4 +78,4 @@ if __name__ == "__main__":
     try:
         main()
     except ValueError as error:
-        raise SystemExit(f"錯誤：{error}")
+        raise SystemExit(f"錯誤：{error}") from None

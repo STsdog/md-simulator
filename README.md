@@ -173,6 +173,12 @@ cell list 把盒子切成邊長 $r_c$ 的格子。距離小於 $r_c$ 的兩顆�
 k_B T_c = \frac{8a}{27b}, \qquad \rho_c = \frac{1}{3b}
 ```
 
+### 12. 氣體的凝結
+
+溫度降低時，粒子的動能不足以掙脫彼此的吸引力，就會聚集成團。低於臨界溫度 $T_c$ 時，系統會分成兩個部分：稀疏的氣體，以及緊密的液滴。
+
+要分辨這兩個部分，可以看每顆粒子的鄰居數。二維最密排列時每顆粒子有 6 個鄰居，氣體裡則很少。本專案把距離 $1.5\sigma$ 以內有 4 個以上鄰居的粒子算作凝結的粒子。
+
 ## 安裝與使用方式
 
 需要 Python 3.12 以上。
@@ -192,11 +198,16 @@ python main.py                                  # 開視窗播放模擬
 python main.py --density 0.5 --temperature 2    # 改變密度與溫度
 python main.py --hold-temperature               # 把溫度固定在設定值
 python main.py --save figures/demo.gif          # 存成 GIF
+
+# 慢慢降溫，看氣體凝結成液滴
+python main.py --n 1000 --dt 0.005 --steps-per-frame 100 --cool-to 0.4
+
 python experiments/energy_check.py              # 能量守恆檢查
 python experiments/maxwell_boltzmann.py         # 速率分布與理論比較
 python experiments/ideal_gas.py                 # 理想氣體定律在哪裡失效
 python experiments/benchmark.py                 # 三種算力方法的速度比較
 python experiments/van_der_waals.py             # 擬合凡得瓦方程式
+python experiments/condensation.py              # 降溫時的凝結
 ```
 
 `python main.py --help` 會列出所有參數。
@@ -240,7 +251,7 @@ python experiments/van_der_waals.py             # 擬合凡得瓦方程式
 三種方法算出的力相同，差別只在速度：
 
 - 純 Python 迴圈與 NumPy 全配對的時間都大約與 $N^2$ 成正比。NumPy 把迴圈交給編譯好的程式執行，快了好幾倍，但成長的趨勢不變。
-- cell list 的時間與 $N$ 成正比。800 顆粒子時比 Python 迴圈快數十倍，3200 顆時也比 NumPy 全配對快數十倍（實際倍數依電腦而定）。
+- cell list 的時間與 $N$ 成正比。800 顆粒子時比 Python 迴圈快約 100 倍，3200 顆時比 NumPy 全配對快約 60 倍（實際倍數依電腦而定）。
 - 粒子少於 200 顆時，建立格子的額外工作不划算，所以程式會自動改用全配對。
 
 ### 凡得瓦方程式
@@ -254,6 +265,21 @@ python experiments/van_der_waals.py             # 擬合凡得瓦方程式
 - **臨界點**：由 $a$ 、 $b$ 推算 $T_c \approx 0.50$ 、 $\rho_c \approx 0.28$ 。文獻對相同位能的模擬結果是 0.459 與 0.35（[Smit & Frenkel, 1991](https://doi.org/10.1063/1.460477)）。這裡只用高溫氣體的數據，就能大致預測凝結發生的溫度。
 - **限制**：密度超過 0.4 之後誤差快速變大。改變擬合的密度範圍（上限 0.2 到 0.5）， $b$ 會從 1.34 變到 1.12，可見 $a$ 、 $b$ 是有效參數，不是粒子固定不變的性質。
 
+### 氣體凝結成液滴
+
+![降溫動畫](figures/condensation.gif)
+
+1000 顆粒子從溫度 1.0 慢慢降到 0.4。溫度降低後，粒子聚集成團，位能隨之下降。
+
+![凝結](figures/condensation.png)
+
+左邊是六個溫度下的粒子位置，藍色是凝結的粒子，橘色是氣體。右邊是凝結粒子的比例，每一點是 3 次模擬的平均。
+
+- 溫度 1.0 時只有約 3% 的粒子聚在一起，溫度 0.4 時增加到約 70%，變化最快的地方在 0.40 到 0.475 之間。
+- 一半粒子凝結的溫度約為 0.45，與文獻的臨界溫度 0.459 接近，也與前面用高溫氣體數據推算的 0.50 相差約 10%。兩個實驗用的是完全不同的數據，結果互相支持。
+- 溫度 0.35 時，團塊內的粒子排成整齊的六角形，已經像晶體而不是液體。
+- 限制：小團塊合併成大團塊很慢。維持更長的時間，低溫時的凝結比例還會再增加一些。
+
 ## 程式架構
 
 | 檔案 | 功能 | 對應的理論 |
@@ -264,8 +290,8 @@ python experiments/van_der_waals.py             # 擬合凡得瓦方程式
 | `md/forces.py` | 找出交互作用的粒子對，計算力、位能與維里 | Lennard-Jones 位能與截斷（第 1、2 節）、維里定理（第 6 節） |
 | `md/cell_list.py` | 用格子快速找出附近的粒子對 | cell list（第 10 節） |
 | `md/integrator.py` | 前進一個時間步、處理撞牆 | Velocity Verlet 與碰撞時刻修正（第 4、5 節） |
-| `md/thermostat.py` | 縮放速度以固定溫度 | 溫度控制（第 7 節） |
-| `md/measure.py` | 動能、溫度、兩種壓力算法、理論速率分布 | 第 6、8 節 |
+| `md/thermostat.py` | 縮放速度以固定溫度，或依時間降溫 | 溫度控制（第 7 節） |
+| `md/measure.py` | 動能、溫度、兩種壓力算法、理論速率分布、判斷凝結的粒子 | 第 6、8、12 節 |
 | `md/simulation.py` | 重複「移動 → 撞牆 → 算力 → 更新速度」 | |
 | `md/visualize.py` | 動畫與畫圖 | |
 | `experiments/energy_check.py` | 驗證能量守恆與積分精度 | 第 4、5、6 節 |
@@ -273,3 +299,4 @@ python experiments/van_der_waals.py             # 擬合凡得瓦方程式
 | `experiments/ideal_gas.py` | 掃描密度與溫度，找出理想氣體失效的位置 | 第 6、7、9 節 |
 | `experiments/benchmark.py` | 比較三種算力方法的速度 | 第 10 節 |
 | `experiments/van_der_waals.py` | 擬合 a、b，並檢查預測能力 | 第 11 節 |
+| `experiments/condensation.py` | 量測不同溫度下凝結的比例 | 第 12 節 |

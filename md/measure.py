@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from md.cell_list import cell_pairs
+
 
 def kinetic_energy(velocities) -> float:
     """總動能 K = sum(m v^2 / 2)。"""
@@ -34,3 +36,15 @@ def virial_pressure(kinetic, virial, box) -> float:
 def maxwell_boltzmann(speed, temperature):
     """二維 Maxwell-Boltzmann 速率分布 f(v) = (v / T) exp(-v^2 / 2T)。"""
     return speed / temperature * np.exp(-(speed**2) / (2.0 * temperature))
+
+
+def is_condensed(positions, radius=1.5, min_neighbors=4):
+    """判斷每顆粒子是否屬於凝結的團塊，回傳長度 N 的布林陣列。
+
+    液體裡的粒子緊鄰彼此，二維最密排列時每顆有 6 個鄰居；氣體裡則很少超過 1、2 個。
+    距離 radius 以內有 min_neighbors 個以上的鄰居，就算是凝結的粒子。
+    """
+    i, j = cell_pairs(positions, radius)
+    n = len(positions)
+    neighbors = np.bincount(i, minlength=n) + np.bincount(j, minlength=n)
+    return neighbors >= min_neighbors

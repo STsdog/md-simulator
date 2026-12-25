@@ -23,28 +23,38 @@ def style_axes(ax):
     ax.set_axisbelow(True)
 
 
+def draw_particles(ax, positions, box, **style) -> EllipseCollection:
+    """在盒子裡畫出所有粒子，回傳圖形物件。
+
+    圓的直徑設成 1 個 sigma，所以畫面上看到的大小就是粒子真正的大小。
+    """
+    particles = EllipseCollection(
+        widths=1.0, heights=1.0, angles=0.0, units="xy",
+        offsets=positions, offset_transform=ax.transData, **style,
+    )
+    ax.add_collection(particles)
+    ax.set(xlim=(0, box), ylim=(0, box), aspect="equal")
+    return particles
+
+
 def animate(cfg: Config, steps_per_frame: int = 20, frames: int | None = None, save=None,
-            hold_temperature: bool = False):
+            hold_temperature: bool = False, schedule=None):
     """左邊畫粒子（顏色代表速率），右邊即時畫能量。
 
     save 是 None 就開視窗播放，直到使用者關掉；給檔名就存成 GIF。
     回傳播放過的所有狀態（Snapshot 的 list）。
     """
-    states = simulate(cfg, every=steps_per_frame, hold_temperature=hold_temperature)
+    states = simulate(cfg, every=steps_per_frame, hold_temperature=hold_temperature,
+                      schedule=schedule)
     first = next(states)
 
     fig, (ax_box, ax_energy) = plt.subplots(1, 2, figsize=(10.5, 5), layout="constrained")
 
-    # 圓的直徑設成 1 個 sigma，所以畫面上看到的大小就是粒子真正的大小
-    particles = EllipseCollection(
-        widths=1.0, heights=1.0, angles=0.0, units="xy",
-        offsets=first.positions, offset_transform=ax_box.transData,
-        cmap=SPEED_CMAP, edgecolors="#0e3d7e", linewidths=0.4,
-    )
+    particles = draw_particles(ax_box, first.positions, cfg.box,
+                               cmap=SPEED_CMAP, edgecolors="#0e3d7e", linewidths=0.4)
     particles.set_array(np.linalg.norm(first.velocities, axis=1))
     particles.set_clim(0.0, 3.0 * np.sqrt(cfg.temperature))
-    ax_box.add_collection(particles)
-    ax_box.set(xlim=(0, cfg.box), ylim=(0, cfg.box), aspect="equal", xlabel="x", ylabel="y")
+    ax_box.set(xlabel="x", ylabel="y")
     fig.colorbar(particles, ax=ax_box, label="speed", shrink=0.8)
     title = ax_box.set_title("")
 

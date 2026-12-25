@@ -3,6 +3,8 @@
     python main.py                              用預設參數，開視窗播放
     python main.py --density 0.5 --temperature 2
     python main.py --hold-temperature           把溫度固定在設定值
+    python main.py --n 1000 --dt 0.005 --steps-per-frame 100 --cool-to 0.4
+                                                慢慢降溫，看氣體凝結成液滴
     python main.py --save figures/demo.gif      不開視窗，直接存成 GIF
 """
 
@@ -12,6 +14,7 @@ import numpy as np
 
 from md.config import Config
 from md.measure import temperature, wall_pressure
+from md.thermostat import linear_cooling
 from md.visualize import animate
 
 
@@ -22,6 +25,9 @@ def parse_args():
     parser.add_argument("--density", type=float, default=default.density, help="數量密度 N/A")
     parser.add_argument("--temperature", type=float, default=default.temperature, help="初始溫度")
     parser.add_argument("--hold-temperature", action="store_true", help="把溫度固定在設定值")
+    parser.add_argument("--cool-to", type=float, metavar="溫度", help="從初始溫度慢慢變到這個溫度")
+    parser.add_argument("--cool-time", type=float, default=50.0, metavar="時間",
+                        help="變溫過程花多少模擬時間")
     parser.add_argument("--dt", type=float, default=default.dt, help="時間步長")
     parser.add_argument("--seed", type=int, default=default.seed, help="亂數種子")
     parser.add_argument("--steps-per-frame", type=int, default=20, help="每格動畫前進幾步")
@@ -36,16 +42,23 @@ def main():
                  dt=args.dt, seed=args.seed)
     print(f"粒子數 {cfg.n}，盒子邊長 {cfg.box:.2f}，密度 {cfg.density}，dt = {cfg.dt}")
 
-    states = animate(cfg, args.steps_per_frame, args.frames, args.save, args.hold_temperature)
+    schedule = None
+    if args.cool_to is not None:
+        if args.cool_to <= 0 or args.cool_time <= 0:
+            raise ValueError("--cool-to 與 --cool-time 都必須大於 0。")
+        schedule = linear_cooling(cfg.temperature, args.cool_to, args.cool_time)
+
+    states = animate(cfg, args.steps_per_frame, args.frames, args.save,
+                     args.hold_temperature, schedule)
     if args.save:
         print(f"已存檔：{args.save}")
-    report(cfg, states, args.hold_temperature)
+    report(cfg, states, isolated=not args.hold_temperature and schedule is None)
 
 
-def report(cfg, states, hold_temperature):
-    """印出能量守恆的情況，以及後半段的溫度與壓力（前半段還沒達到平衡）。"""
+def report(cfg, states, isolated):
+    """印出能量守恆的情況（只有沒控制溫度時才守恆），以及後半段的溫度與壓力（前半段還沒達到平衡）。"""
     print(f"模擬時間 {states[-1].time:.2f}")
-    if not hold_temperature:
+    if isolated:
         total = np.array([s.total for s in states]) / cfg.n
         drift = np.abs(total - total[0]).max()
         print(f"平均每顆粒子的總能量 {total[0]:.4f}，最大偏差 {drift:.1e}")

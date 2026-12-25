@@ -1,6 +1,6 @@
 """把初始化、力、積分串成完整的模擬迴圈。"""
 
-from typing import Iterator, NamedTuple
+from typing import Callable, Iterator, NamedTuple
 
 import numpy as np
 
@@ -29,13 +29,19 @@ class Snapshot(NamedTuple):
 
 
 def simulate(
-    cfg: Config, every: int = 1, hold_temperature: bool = False, correct_walls: bool = True
+    cfg: Config, every: int = 1, hold_temperature: bool = False, correct_walls: bool = True,
+    schedule: Callable[[float], float] | None = None,
 ) -> Iterator[Snapshot]:
     """逐步產生模擬狀態：先給 t = 0，之後每 every 步給一次，不會自己停。
 
     hold_temperature=False：孤立系統，總能量守恆，溫度會自己變化。
     hold_temperature=True ：每一步都把溫度調回 cfg.temperature，總能量不守恆。
+    schedule=函數          ：每一步都把溫度調成 schedule(目前時間)，用來降溫或升溫。
     """
+    if hold_temperature and schedule is None:
+        def schedule(time):
+            return cfg.temperature
+
     positions, velocities = initial_state(cfg)
     forces, potential = compute_forces(positions, cfg.cutoff)
     wall_impulse = 0.0
@@ -46,10 +52,10 @@ def simulate(
             kinetic_energy(velocities), potential, wall_impulse,
         )
         for _ in range(every):
+            step += 1
             positions, velocities, forces, potential, impulse = velocity_verlet_step(
                 positions, velocities, forces, cfg.dt, cfg.box, cfg.cutoff, correct_walls
             )
             wall_impulse += impulse
-            if hold_temperature:
-                velocities = rescale(velocities, cfg.temperature)
-        step += every
+            if schedule is not None:
+                velocities = rescale(velocities, schedule(step * cfg.dt))
